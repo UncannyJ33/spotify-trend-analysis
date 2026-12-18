@@ -569,3 +569,35 @@ def ensure_dirs() -> None:
     """Create the derived-artifact directories. Safe to call repeatedly."""
     for d in (DATA_DIR, CACHE_DIR, OUTPUT_DIR):
         d.mkdir(parents=True, exist_ok=True)
+
+# --------------------------------------------------------------------------
+# Stage 12 — ranked album buy list (buylist.py)
+# --------------------------------------------------------------------------
+
+# Obsidian album notes (`type: album`, fields `artist`, `title`) mark what SJ
+# already owns. Read-only; the stage never writes there.
+OWNED_ALBUMS_DIR = _path_from_env(
+    "SPOTIFY_OWNED_ALBUMS_DIR",
+    Path.home() / "ObsidianVault/Life/Hobbies/Music/Albums",
+)
+BUY_LIST_CSV = OUTPUT_DIR / "buy_list.csv"
+BUY_LIST_MD = OUTPUT_DIR / "buy_list.md"
+BUY_LIST_TOP = 50
+# Recency weight of a play is 0.5 ** (age_months / this).
+BUY_HALF_LIFE_MONTHS = 12
+# The "last 12 months" column: this many calendar months ending at the horizon.
+BUY_RECENT_MONTHS = 12
+
+# What makes an ALBUM title an edition of another: truncate at the first
+# bracket group or " - " segment naming one of these words, dropping it and
+# everything after. Album-only on purpose — RUN_PRESSING_NOTE_RE is Stage 10's
+# and does not know deluxe/expanded/anniversary. No bare `version`: it would
+# fold "(Sped Up Version)" and "(Live Version)", which are different records.
+# `bonus`, not `bonus track`, so "Dreamland - + Bonus Levels" folds too.
+_BUY_EDITION_WORDS = (
+    r"deluxe|expanded|anniversary|edition|bonus|special|collector|platinum"
+    r"|complete|remaster|reissue"
+)
+BUY_EDITION_NOTE_RE = (
+    r"(?i)\s*(?:[(\[]|\s[-–—]\s)[^()\[\]]*?\b(?:" + _BUY_EDITION_WORDS + r").*$"
+)
