@@ -34,6 +34,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python running.py --write        # Stage 10 → 2 playlists + data/running_state.json
 .venv/bin/python capture.py --source "NAME"          # Stage 11 dry run → data/capture.parquet
 .venv/bin/python capture.py --source "NAME" --write  # Stage 11 → Fresh · Claude + data/capture_state.json
+.venv/bin/python buylist.py --exclude-artist "NAME"   # Stage 12 → output/buy_list.{csv,md} (local; Stage 1 only)
 ```
 
 Run 1 → 1b → 2 → 3 in order; 4–8 consume Stage 3's output (Stage 8 also needs
@@ -42,7 +43,7 @@ playlists a person built and needs only Stage 2's tags. Stage 10 needs 1b and 2 
 so a 20-second skip counts as heard) and is likewise independent of the gap analysis — it no longer
 reads Stage 5 at all. Stage 11 needs no earlier stage: it reads Spotify, and `plays.parquet` only
 for one line of its report. Stages 2, 5, 6, 8, 9, 10, 11 touch the network; the rest are local and
-cheap to re-run.
+cheap to re-run. Stage 12 needs only Stage 1 (plus the Obsidian album notes).
 
 Verification is split. Stages 1–7 are verified mainly by their `report()`, which prints counts,
 coverage and sanity checks to stdout; read it before claiming a stage worked. Tests exist where a
@@ -484,6 +485,17 @@ correct.
   keeps its remix out of dubstep — and the known pool sums pressings into one row ("tell you
   straight" was two half-counted rows on 70 and 44 plays). The pattern runs in RE2 and Python alike,
   so it avoids lookaround, backreferences and `\d`/`\s`; a test holds the two to the same answers.
+- **Stage 12's album is folded, singles are one song, and the anchor is the export's last month.**
+  `buylist.edition_key` is `running.version_key` behind ONE album-only truncating regex
+  (`config.BUY_EDITION_NOTE_RE`), because `RUN_PRESSING_NOTE_RE` is Stage 10's and must not widen.
+  It truncates at the first bracket or ` - ` segment naming deluxe/expanded/anniversary/edition/…
+  (`Eternal Atake (Deluxe) - LUV vs. The World 2` folds into `Eternal Atake`), and never lists bare
+  `version`: that would fold `(Sped Up Version)` and `(Live Version)`, which are other records. A single
+  is a group with ONE distinct `song_key` — the export has no album type, and a "named after one of
+  its tracks" rule caught real albums (Paranoid, Clarity). Recency weights anchor on
+  `ANALYSIS_HORIZON_SQL`, never `max(month)`, and `build` refuses to write if the groups do not sum
+  to `plays`' listening time. The export's artist is the track's lead, so a collaboration or
+  soundtrack splits across artists; `report()` lists those, and the unit stays artist + album.
 - **Stage 11 never writes its source.** `capture.py` reads the playlist SJ saves into (or Liked
   Songs) and writes only `Fresh · Claude`. A write to the dump would destroy what this stage orders
   on: a `uris` replace restamps `added_at` on every track. It refuses a `" · Claude"` source — the
